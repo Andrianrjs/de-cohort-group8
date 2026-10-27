@@ -38,3 +38,4 @@ orchestration/logs/
 Thumbs.db
 legacy_csv/
 *.tar.gz
+bronze_out/
