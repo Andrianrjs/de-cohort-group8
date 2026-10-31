@@ -43,11 +43,44 @@ Two-tier platform on Google Cloud, chosen in [ADR-0001](adr/0001-target-architec
 Ingestion tools (L03), orchestration (L07) and infrastructure as code (L08) are
 added to this diagram as they are built.
 
+## What exists today (end of L02)
+
+```mermaid
+flowchart LR
+  export["Legacy CSV export<br/>27 tables, 201,520 KB<br/>on a laptop"]
+  script["scripts/csv_to_parquet.py<br/>run by hand<br/>pwd, card_no, cvv never written"]
+
+  subgraph bucket["gs://data-engineering-i1-g08, europe-west1"]
+    bronze[("bronze/legacy_csv/TABLE/<br/>27 tables, 111 objects, 97.7 MB<br/>Snappy Parquet<br/>orders, payment, subscription: year=/month=")]
+  end
+
+  lc["Lifecycle: Nearline at 30 days,<br/>Coldline at 90, Archive at 365,<br/>never deleted"]
+  rw["Project Owners and Editors:<br/>read, write, delete"]
+  ro["Project Viewers:<br/>read"]
+
+  export --> script
+  script -- "gcloud storage rsync" --> bronze
+  lc -.-> bronze
+  rw -. "default bindings" .-> bronze
+  ro -. "default bindings" .-> bronze
+```
+
+- **Layout:** [ADR-0002](adr/0002-bronze-layout.md). **Columns and personal
+  data:** [data-dictionary.md](data-dictionary.md). **Cost:** [costs.md](costs.md),
+  under one cent a month.
+- **Lifecycle:** [`infra/lifecycle.json`](../infra/lifecycle.json), applied and
+  checked with `gcloud storage buckets describe` on 2026-10-31.
+- **Access:** [`infra/iam.md`](../infra/iam.md). Only Google's default bindings
+  exist: anyone with a role on the shared project can read bronze, and Owners
+  and Editors can delete it. No least-privilege binding yet.
+- **Still by hand:** a person ran the conversion and the upload. Lesson 3
+  replaces that arrow with three pipelines.
+
 ## Layers
 
 | Layer | What lands here | What it guarantees | Who reads it |
 | --- | --- | --- | --- |
-| Bronze | Every source table and event, as it arrived, as Parquet in Cloud Storage, partitioned by ingestion date | Nothing that arrived is lost or changed; any later layer can be rebuilt from it. Secrets (`pwd`, `card_no`, `cvv`) are never here | Data engineers only |
+| Bronze | Every source table and event, as it arrived, as Parquet in Cloud Storage. The legacy export is partitioned by month of its business date where one exists ([ADR-0002](adr/0002-bronze-layout.md)) | Nothing that arrived is lost or changed; any later layer can be rebuilt from it. One exception: secrets (`pwd`, `card_no`, `cvv`) are never written | Target: data engineers only. **Today: every principal with a role on the project** (`infra/iam.md`) |
 | Silver | Cleaned tables in BigQuery: types cast, duplicate orders removed, one row per business key | One agreed version of each fact; tested; no secrets; personal data identified | Data engineers, analysts for exploration |
 | Gold | Star schemas built for a named question (first: daily demand) | Answers one named question with a stated grain; figures computed once, so every report agrees | Analysts, BI tools, ML team |
 
@@ -56,9 +89,11 @@ added to this diagram as they are built.
 | ADR | Decision | Status |
 | --- | --- | --- |
 | [0001](adr/0001-target-architecture.md) | Two-tier platform: raw files in Cloud Storage, modelled layers in BigQuery | Accepted |
+| [0002](adr/0002-bronze-layout.md) | Bronze as Snappy Parquet, partitioned by month on the business date for `orders`, `payment` and `subscription` | Accepted |
 
 ## Change log
 
 | Lesson | What changed |
 | --- | --- |
 | L01 | First version: target architecture, medallion layers and their guarantees |
+| L02 | "What exists today" diagram: the bucket, its region, layout, lifecycle and who can read it. Bronze row corrected: monthly business-date partitions, not ingestion date |
