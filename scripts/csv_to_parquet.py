@@ -36,6 +36,9 @@ def convert(csv_path: Path, out_root: Path) -> None:
 
     if table in PARTITION_BY:
         date = df[PARTITION_BY[table]]
+        bad = ~date.str.match(r"^\d{4}-\d{2}", na=False)
+        if bad.any():
+            sys.exit(f"{table}: {bad.sum()} rows with a missing or malformed date, e.g. {date[bad].iloc[0]!r}; nothing written for this table")
         df = df.assign(year=date.str[:4], month=date.str[5:7])
         pq.write_to_dataset(
             pa.Table.from_pandas(df, preserve_index=False),
