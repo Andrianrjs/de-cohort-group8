@@ -122,7 +122,7 @@ from the legacy CSV export, by `scripts/csv_to_parquet.py`.
 | review | r_desc | Review text | free text |
 | review | title | Review title | free text |
 | review | rating | Rating | no |
-| review | seller_product_flag | Flag; *to confirm* (product vs seller review?) | no |
+| review | seller_product_flag | Constant: `S` on all 111,322 rows (company database, 2026-11-01). Carries no information; meaning unknown | no |
 | review_images | review_id | Review | no |
 | review_images | review_img | Link to a photo uploaded by the reviewer | possibly |
 | seller | seller_id | Seller identifier | no |
@@ -132,7 +132,7 @@ from the legacy CSV export, by `scripts/csv_to_parquet.py`.
 | seller_products | p_id | Product sold | no |
 | seller_reviews | seller_id | Seller reviewed | no |
 | seller_reviews | review_id | Review | no |
-| shipment | shipping_id | Shipment identifier; *to confirm* (may reference `shipping_details.address_id`) | no |
+| shipment | shipping_id | Shipment identifier, unique per row (409,826 of 409,826, company database, 2026-11-01). Not a link to `shipping_details.address_id`: both are counters starting at 1, so all 200,001 address ids also appear here by coincidence. Do not join on it | no |
 | shipment | order_id | Order shipped | no |
 | shipment | p_id | Product shipped | no |
 | shipment | carrier_id | Carrier | no |
