@@ -76,6 +76,32 @@ flowchart LR
 - **Still by hand:** a person ran the conversion and the upload. Lesson 3
   replaces that arrow with three pipelines.
 
+## What exists today (end of L03)
+
+Three paths write into bronze without a person in the loop. The connector is
+dashed because it is not running yet.
+
+```mermaid
+flowchart LR
+  pg[(PostgreSQL<br/>shop database)]
+  kafka[[Kafka topic<br/>clickstream]]
+  subgraph gcs[gs://data-engineering-i1-g08]
+    b1[bronze/postgres/orders/<br/>ingested_date=]
+    b2[bronze/clickstream/<br/>dt = event_time day]
+    b3[bronze/ - 7 tables<br/>Airbyte]
+    dlq[bronze/_dlq/clickstream/]
+    st[_state/extract_orders.json]
+  end
+  pg -- "extract_orders.py: batch, keyset cursor, at-least-once" --> b1
+  b1 -.- st
+  kafka -- "consume_clickstream.py: at-least-once" --> b2
+  kafka -- "invalid events, with reason" --> dlq
+  pg -. "Airbyte connector, incremental; pwd, card_no, cvv deselected - pending" .-> b3
+```
+
+Delivery guarantees, failure modes and where credentials live:
+`docs/ingestion-failure-modes.md`. Why each mode: ADR-0003.
+
 ## Layers
 
 | Layer | What lands here | What it guarantees | Who reads it |
