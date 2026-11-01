@@ -50,8 +50,9 @@ copy of bronze (pyarrow, best of 5 runs, warm cache).
 
 - `orders` compresses poorly even as one file (1.7x): its random string IDs
   do not compress. Splitting it into 37 files costs a further 2,477,755 B
-  (+32%), about 67 KB per file. That is more than a footer alone; each file
-  restarting its own encoding is the likely cause. Not verified.
+  (+32%), about 67 KB per file. The Parquet footer accounts for about 12 KB
+  of it (12,184 B on average over the 37 files, measured with
+  `metadata.serialized_size`); we have not measured where the rest comes from.
 - Our `review` ratio (1.6x) matches the course's (1.5x). Our `order_items`
   ratio is lower than the course's (2.9x against 3.7x), most likely because we
   store every column as text.
