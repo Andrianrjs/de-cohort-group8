@@ -85,7 +85,7 @@ personal data, marked in `docs/data-dictionary.md`, and must be reviewed in L10.
   - any question about one month of orders, payments or subscriptions reads
     one file;
   - storage: under one cent a month (`docs/costs.md`); the 32% partitioning
-    overhead on orderscosts less than $0.0001 a month (prices and arithmetic indocs/costs.md).
+    overhead on `orders` costs less than $0.0001 a month (prices and arithmetic in `docs/costs.md`).
 - **Awkward:**
   - a query by buyer or product reads all 37 files of `orders`;
   - `order_items` and `shipment` are not partitioned, so a join to one month
