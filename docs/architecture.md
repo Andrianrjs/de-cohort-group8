@@ -96,8 +96,8 @@ flowchart LR
   kafka -- "consume_clickstream.py: at-least-once" --> b2
   kafka -- "invalid events, with reason" --> dlq
   pg -- "extract_tables.py: 2 incremental + 7 snapshots, at-least-once; pwd, card_no, cvv never read" --> b3
-    b3 -.- st2
-
+  b3 -.- st2
+  ```
 Delivery guarantees, failure modes and where credentials live:
 `docs/ingestion-failure-modes.md`. Why each mode: ADR-0003.
 
@@ -115,7 +115,6 @@ Delivery guarantees, failure modes and where credentials live:
 | --- | --- | --- |
 | [0001](adr/0001-target-architecture.md) | Two-tier platform: raw files in Cloud Storage, modelled layers in BigQuery | Accepted |
 | [0002](adr/0002-bronze-layout.md) | Bronze as Snappy Parquet, partitioned by month on the business date for `orders`, `payment` and `subscription` | Accepted |
-| [0003](adr/0003-ingestion-modes.md) | Ingestion: batch extractor for `orders`, Kafka consumer for clickstream, Airbyte connector for 7 tables (pending) | Accepted |
 | [0003](adr/0003-ingestion-modes.md) | Batch with a keyset cursor for orders, a hand-built connector for 9 tables, at-least-once Kafka consumer for the clickstream | Accepted |
 
 ## Change log
@@ -124,5 +123,4 @@ Delivery guarantees, failure modes and where credentials live:
 | --- | --- |
 | L01 | First version: target architecture, medallion layers and their guarantees |
 | L02 | "What exists today" diagram: the bucket, its region, layout, lifecycle and who can read it. Bronze row corrected: monthly business-date partitions, not ingestion date |
-| L03 | "What exists today (end of L03)" diagram: three paths into bronze, the connector dashed until it runs |
 | L03 | "End of L03" diagram: three automated paths into bronze (extractor, connector, Kafka consumer) and the dead letter queue |
