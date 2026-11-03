@@ -162,3 +162,54 @@ from the legacy CSV export, by `scripts/csv_to_parquet.py`.
   (100,000 rows). Nothing in bronze says how they relate; silver has to decide.
 - **Inconsistent naming:** products are `p_id` everywhere except
   `wishlist_item.product_id`.
+
+
+## Clickstream (L03)
+
+Source: Kafka topic `clickstream`, written by `ingestion/consume_clickstream.py`
+to `bronze/clickstream/dt=<event_time day>/`. Validated against
+`ingestion/clickstream.schema.json` (schema_version 1).
+
+| Field | Type | Meaning | Personal data |
+| --- | --- | --- | --- |
+| schema_version | integer | Version of the event schema; selects the validator | no |
+| event_id | string (UUID) | Unique id of the event; the deduplication key in silver | no |
+| event_type | string | `product_viewed`, `added_to_cart` or `order_placed` | no |
+| event_time | string (ISO 8601, UTC) | When it happened, on the shop's simulated clock; the partition key | no |
+| emitted_at | string (ISO 8601, UTC) | When the storefront sent it (real clock; 45 days after event_time in our sample) | no |
+| session_id | string (UUID) | One browsing session | **pseudonymous**: it links all of one person's events in a session |
+| buyer_id | string | The buyer, same identifier as in `orders` | **pseudonymous**: it joins to the buyer's name, email and address in the source |
+| p_id | string | Product viewed, added or ordered | no |
+| price | number | Price shown, when the event carries one | no |
+| qty | integer | Quantity, when the event carries one | no |
+
+Added by the consumer:
+
+| Field | Type | Meaning | Personal data |
+| --- | --- | --- | --- |
+| kafka_partition | integer | Kafka partition the event was read from | no |
+| kafka_offset | integer | Its position in that partition | no |
+| payload | string (JSON) | The full message as received, so new fields are never lost | **pseudonymous** (contains buyer_id and session_id) |
+
+Dead letter queue, `bronze/_dlq/clickstream/dt=<day rejected>/`:
+
+| Field | Type | Meaning | Personal data |
+| --- | --- | --- | --- |
+| raw | string | The rejected message, unchanged | **possibly**: a malformed event can contain anything |
+| reason | string | Why validation failed | no |
+| rejected_at | string (ISO 8601, UTC) | When it was rejected | no |
+| kafka_partition, kafka_offset | integer | Where it was in the topic | no |
+
+## Bronze does not have one shape
+
+Which path wrote a table decides which extra columns it has:
+
+| Path | Prefix | Extra columns | Types |
+| --- | --- | --- | --- |
+| L02 manual CSV landing | `bronze/<table>/` | none | every column is text |
+| Hand-written extractor (`orders`) | `bronze/postgres/orders/ingested_date=<run day>/` | none | types from PostgreSQL |
+| Kafka consumer | `bronze/clickstream/` | `kafka_partition`, `kafka_offset`, `payload` | as above |
+| Airbyte connector (*pending*) | to be set when it runs | `_airbyte_raw_id` (unique id per record), `_airbyte_extracted_at` (when Airbyte read it), `_airbyte_meta` (changes or errors met during the sync), `_airbyte_generation_id` (which sync generation wrote it) | from Airbyte; to check when the connector runs |
+
+`orders` now exists twice in bronze, with different types: text in the L02
+landing, typed in the extractor's. Silver must pick one or reconcile them.
