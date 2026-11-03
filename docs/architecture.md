@@ -96,7 +96,7 @@ flowchart LR
   kafka -- "consume_clickstream.py: at-least-once" --> b2
   kafka -- "invalid events, with reason" --> dlq
   pg -- "extract_tables.py: 2 incremental + 7 snapshots, at-least-once; pwd, card_no, cvv never read" --> b3
-  b3 -.- st2```
+    b3 -.- st2
 
 Delivery guarantees, failure modes and where credentials live:
 `docs/ingestion-failure-modes.md`. Why each mode: ADR-0003.
