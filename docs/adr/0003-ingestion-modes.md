@@ -78,6 +78,7 @@ Measured on 2026-11-03:
   at `226724`): no re-read. Snapshots read the same counts again.
 - bucket: 9 prefixes under `bronze/connector/`, cursor files only for
   `orders` and `order_items`.
+- Completeness check: counting rows up to the saved cursor `(2026-10-01, 226725)` in the source returns 226 725 orders and 416 162 order_items, exactly run 1 + run 2 (226 724 + 1, 416 161 + 1). No row missed, no row read twice. The source total was higher (226 739 / 416 183) only because the load generator kept inserting after run 2.
 
 ## Consequences
 
