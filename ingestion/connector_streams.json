@@ -1,0 +1,58 @@
+{
+  "_about": "Configuration of ingestion/extract_tables.py, the hand-written stand-in for the Airbyte connection (route 3). One entry per stream. 'columns' is an allow-list: anything not listed is never selected. 'deny' lists the columns that must never leave the database; the script refuses to start if an allow-list names one. Incremental streams alias their main table as t; 'cursor' must be unique, which the script checks before every run.",
+  "deny": {
+    "customer": ["pwd"],
+    "payment_details": ["card_no", "cvv"]
+  },
+  "streams": [
+    {
+      "table": "orders",
+      "mode": "incremental",
+      "from": "orders t",
+      "cursor": ["t.order_date", "t.order_id"],
+      "columns": ["order_id", "buyer_id", "discount_id", "payment_id", "order_date"]
+    },
+    {
+      "table": "order_items",
+      "mode": "incremental",
+      "from": "order_items t JOIN orders o ON o.order_id = t.order_id",
+      "cursor": ["o.order_date", "o.order_id", "t.p_id"],
+      "columns": ["order_id", "p_id", "qty", "price_at_purchase"]
+    },
+    {
+      "table": "review",
+      "mode": "full_refresh",
+      "columns": ["review_id", "buyer_id", "r_desc", "title", "rating", "seller_product_flag"]
+    },
+    {
+      "table": "product_reviews",
+      "mode": "full_refresh",
+      "columns": ["p_id", "review_id"]
+    },
+    {
+      "table": "product",
+      "mode": "full_refresh",
+      "columns": ["p_id", "p_name", "p_desc", "price", "qty", "category_id"]
+    },
+    {
+      "table": "customer_shipping",
+      "mode": "full_refresh",
+      "columns": ["address_id", "c_id", "is_default"]
+    },
+    {
+      "table": "shipping_details",
+      "mode": "full_refresh",
+      "columns": ["address_id", "street_address", "city", "state", "zip", "country", "phone"]
+    },
+    {
+      "table": "customer",
+      "mode": "full_refresh",
+      "columns": ["c_id", "fname", "lname", "phone", "email"]
+    },
+    {
+      "table": "payment_details",
+      "mode": "full_refresh",
+      "columns": ["payment_id", "expiry_date", "billing_address"]
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+orders [incremental]: carries order_id, buyer_id, discount_id, payment_id, order_date
+order_items [incremental]: carries order_id, p_id, qty, price_at_purchase
+review [full_refresh]: carries review_id, buyer_id, r_desc, title, rating, seller_product_flag
+product_reviews [full_refresh]: carries p_id, review_id
+product [full_refresh]: carries p_id, p_name, p_desc, price, qty, category_id
+customer_shipping [full_refresh]: carries address_id, c_id, is_default
+shipping_details [full_refresh]: carries address_id, street_address, city, state, zip, country, phone
+customer [full_refresh]: carries c_id, fname, lname, phone, email
+  excluded (deny-list): pwd
+payment_details [full_refresh]: carries payment_id, expiry_date, billing_address
+  excluded (deny-list): card_no, cvv
+done (dry run, nothing written)
