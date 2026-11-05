@@ -5,6 +5,10 @@
 # 10 MiB billing floor). A dry run would not show clustering savings, because
 # block pruning only happens while the query runs.
 #
+# order_items_month is queried through order_items_month_baseline, an identical
+# clone: since the demand views exist (section 3), BigQuery would otherwise answer
+# some queries on order_items_month from a view.
+#
 # Usage: bash warehouse/measure_tuning.sh   (needs bq, logged in)
 set -euo pipefail
 W='`data-engineering-i1.g08_warehouse'
@@ -33,18 +37,18 @@ row "1 orders, one month" \
   "SELECT COUNT(DISTINCT buyer_id) FROM $W.orders_month\` WHERE $MONTH"
 row "3 order_items month+cluster, one month" \
   "SELECT p_id, SUM(qty) FROM $W.order_items_dated\` WHERE $MONTH GROUP BY p_id" \
-  "SELECT p_id, SUM(qty) FROM $W.order_items_month\` WHERE $MONTH GROUP BY p_id"
+  "SELECT p_id, SUM(qty) FROM $W.order_items_month_baseline\` WHERE $MONTH GROUP BY p_id"
 row "4 order_items month+cluster, rare product" \
   "SELECT SUM(qty) FROM $W.order_items_dated\` WHERE p_id = '$RARE'" \
-  "SELECT SUM(qty) FROM $W.order_items_month\` WHERE p_id = '$RARE'"
+  "SELECT SUM(qty) FROM $W.order_items_month_baseline\` WHERE p_id = '$RARE'"
 row "5 order_items month+cluster, best-seller" \
   "SELECT SUM(qty) FROM $W.order_items_dated\` WHERE p_id = '$BEST'" \
-  "SELECT SUM(qty) FROM $W.order_items_month\` WHERE p_id = '$BEST'"
+  "SELECT SUM(qty) FROM $W.order_items_month_baseline\` WHERE p_id = '$BEST'"
 row "6 order_items day+cluster vs month+cluster, one month" \
-  "SELECT p_id, SUM(qty) FROM $W.order_items_month\` WHERE $MONTH GROUP BY p_id" \
+  "SELECT p_id, SUM(qty) FROM $W.order_items_month_baseline\` WHERE $MONTH GROUP BY p_id" \
   "SELECT p_id, SUM(qty) FROM $W.order_items_day\` WHERE $MONTH GROUP BY p_id"
 row "6b order_items day+cluster vs month+cluster, rare product" \
-  "SELECT SUM(qty) FROM $W.order_items_month\` WHERE p_id = '$RARE'" \
+  "SELECT SUM(qty) FROM $W.order_items_month_baseline\` WHERE p_id = '$RARE'" \
   "SELECT SUM(qty) FROM $W.order_items_day\` WHERE p_id = '$RARE'"
 row "7 review cluster rating, rating = 5" \
   "SELECT review_id, rating FROM $W.review\` WHERE rating = 5" \

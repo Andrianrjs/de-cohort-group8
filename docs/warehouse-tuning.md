@@ -48,7 +48,9 @@ are the "before" side of section 2.
 
 Tables: [`warehouse/03_tuned_tables.sql`](../warehouse/03_tuned_tables.sql).
 Measurements: [`warehouse/measure_tuning.sh`](../warehouse/measure_tuning.sh),
-run on 2026-11-05.
+run on 2026-11-05, before the views of section 3 existed. The script now reads
+`order_items_month` through its clone `order_items_month_baseline`, so that a
+re-run is not answered by those views (see section 3).
 
 **How we measured.** Every query ran for real with **the query cache turned
 off** (`--nouse_cache`, the CLI's equivalent of unticking *Use cached results*).
