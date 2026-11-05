@@ -118,3 +118,61 @@ partitions of 40 KB. `orders`: 38 monthly partitions of 644 KB.
 `review` and `product_reviews` stay unclustered; the `_by_rating` and
 `_by_product` copies are kept only as evidence for rows 7 and 9, as is
 `order_items_day` for rows 6 and 6b.
+
+## 3 · Materialised views for demand, and whether they earn their place
+
+Views: [`warehouse/04_materialised_views.sql`](../warehouse/04_materialised_views.sql).
+Measurements: [`warehouse/measure_views.sh`](../warehouse/measure_views.sh),
+run on 2026-11-05, cache off, bytes processed.
+
+Both views read `order_items_month`, are partitioned by month (BigQuery requires
+the same granularity as the base table) and clustered on `p_id`. Each row holds
+`units_sold`, `revenue` (`qty × price_at_purchase`) and `order_lines`. BigQuery
+refreshes them incrementally, at most every 30 minutes, when order lines change.
+They still count duplicates and cancelled orders (fixed in silver, L05), and
+they have no delivery country (it needs the shipping tables, joined in the L05
+gold model).
+
+**Collapse ratio** (`order lines / rows in the view`), checked before keeping them:
+
+| Grain | Rows | Lines per row | Stored size |
+|---|---|---|---|
+| order lines (`order_items_month`) | 416,162 | 1.00 | 44.1 MB (all columns) |
+| product × day (`daily_demand`) | 364,213 | **1.14** | 18.9 MB |
+| product × week (not built) | 231,376 | 1.80 | — |
+| product × month (`monthly_demand`) | 169,749 | **2.45** | 8.8 MB |
+| product (not built) | 41,323 | 10.07 | — |
+
+**Bytes per read**, the same question answered from the table and from the view:
+
+| Question | From `order_items_month` | From the view | Ratio |
+|---|---|---|---|
+| daily demand, all history (the ML feed) | 11,652,536 | 10,197,964 (`daily_demand`) | **1.14x** |
+| daily demand, August 2026 | 277,004 | 242,172 (`daily_demand`) | **1.14x** |
+| revenue per month, July to September 2026 | 1,038,016 | 358,056 (`monthly_demand`) | **2.90x** |
+
+**What we found on the way: BigQuery rewrites queries to use the views.** Our
+first "before" queries on `order_items_month` reported exactly the view's bytes:
+the job statistics showed BigQuery had answered them from `daily_demand`
+(*smart tuning*, automatic since the views exist). Any reader of the base table
+gets the view's saving without knowing it, and a before/after measured on the
+base table compares the view with itself. The "before" column above is
+therefore measured on `order_items_month_baseline`, a clone of the same table
+with no view built on it; the script prints which view, if any, BigQuery chose.
+
+**Decision**
+
+- **`daily_demand`: kept, for its consumer, not for its saving.** Product × day
+  is the grain the ML team asked for (L01 star schema). Its ratio is 1.14, the
+  same as the lecture's: each read saves about 12%, and the stored result is
+  nearly as large as the columns it summarises. It pays only if it is read far
+  more often than it refreshes: one daily ML feed plus a dashboard read a few
+  times a day against a base table that changes once per load. If loads became
+  continuous (every few minutes) and reads stayed daily, we would drop it and
+  let the ML feed query `order_items_month` directly.
+- **`monthly_demand`: kept, and it shows the ratio moving.** Coarser grain, ratio
+  2.45, and the monthly revenue question reads 2.9 times fewer bytes. It serves
+  our second analytical query (section 4).
+- **Not built**: product × week (no consumer in the brief or in our queries asks
+  for weeks) and product alone (ratio 10.07, but it loses time, which a demand
+  forecast needs).
