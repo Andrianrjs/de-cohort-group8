@@ -8,7 +8,7 @@
 --
 -- A view's partitions must have the same granularity as its base table's (MONTH).
 --
--- Run: bq query --use_legacy_sql=false < warehouse/04_materialised_views.sql
+-- Run: bq query --use_legacy_sql=false --maximum_bytes_billed=104857600 < warehouse/04_materialised_views.sql
 
 -- One row per product per day: the grain the ML team asked for.
 CREATE MATERIALIZED VIEW `data-engineering-i1.g08_warehouse.daily_demand`

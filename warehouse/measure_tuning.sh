@@ -18,7 +18,7 @@ MONTH="order_date >= '2026-08-01' AND order_date < '2026-09-01'"
 
 bytes() {  # run a query without cache, print its bytes processed
   local id="tuning_$(date +%s)_$RANDOM$RANDOM"
-  bq query --location=europe-west1 --use_legacy_sql=false --nouse_cache \
+  bq query --location=europe-west1 --use_legacy_sql=false --maximum_bytes_billed=104857600 --nouse_cache \
     --job_id="$id" --max_rows=0 "$1" > /dev/null
   bq --location=europe-west1 show --format=json -j "$id" | python3 -c \
     "import sys,json; print(json.load(sys.stdin)['statistics']['query']['totalBytesProcessed'])"

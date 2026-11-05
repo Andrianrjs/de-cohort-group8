@@ -243,3 +243,61 @@ higher because our connector copy has more order lines (416,162 against the
 lecture's 408,560). Our Q3 finds the rated products first (`p_id IN (…)`) and
 never joins order lines to reviews. The query is cheap and fast in both forms;
 only one of them is true.
+
+## 7 · The cap: `maximum_bytes_billed`
+
+On demand has no ceiling by default (ADR-0004), so every query is capped.
+
+**Value: 100 MiB per query (104,857,600 bytes).**
+
+- About **6 times our heaviest legitimate query**: untuned Q2 reads 16.9 MB
+  (section 4). Nothing we need to run comes near it.
+- About **the size of the whole working set read at once**: the four native
+  tables total about 106 MB. A query that reads more than that is reading
+  everything, which none of our questions needs: the sign of a mistake
+  (`SELECT *` across tables, a join that multiplies rows).
+- At $7.50/TiB, the most a single query can cost is about $0.0007.
+- BigQuery accepts no cap below 10 MiB (10,485,760 bytes), its billing minimum.
+
+**Where it is set: both places the brief names.**
+
+| Where | How | Covers |
+|---|---|---|
+| On individual queries | `--maximum_bytes_billed=104857600` on every `bq query` in `warehouse/measure_*.sh` and in the `Run:` line of every file in `warehouse/` | every query this repository runs, versioned and reviewed in pull requests |
+| Default configuration | `~/.bigqueryrc`, copied from [`warehouse/bigqueryrc.example`](../warehouse/bigqueryrc.example) | every query a member types with `bq`, even outside our scripts |
+
+Each member installs the default once: `cp warehouse/bigqueryrc.example ~/.bigqueryrc`.
+A single query that genuinely needs more passes its own `--maximum_bytes_billed`.
+
+**Not covered, said plainly:**
+
+- **The BigQuery console.** It does not read `~/.bigqueryrc`. A query run in the
+  console is capped only if *More → Query settings → Maximum bytes billed* is
+  filled in for it.
+- **No project-wide quota.** A daily query quota on the project would cap
+  everyone, but `data-engineering-i1` is shared by the whole class and only its
+  administrators can set one; it is not ours to set.
+- **`require_partition_filter` is not enabled** (lecture slide: a table that
+  refuses any query without a filter on its partition column). Our Q3 and the
+  rare-product measurements cover all history and have no date filter: they
+  would be refused.
+
+**Seen to trip.** [`warehouse/queries/cap_trip.sql`](../warehouse/queries/cap_trip.sql)
+selects every column of four tables. Run on 2026-11-05 with the default
+configuration only (no flag on the command line):
+
+```
+$ bq query --dry_run < warehouse/queries/cap_trip.sql
+Query successfully validated. Assuming the tables are not modified, running this
+query will process 108907402 bytes of data.
+
+$ bq query < warehouse/queries/cap_trip.sql
+BigQuery error in query operation: Error processing job
+'data-engineering-i1:cap_trip_1793888364': Query exceeded limit for bytes billed:
+104857600. 109051904 or higher required.
+```
+
+The job record (`INFORMATION_SCHEMA.JOBS_BY_USER`) shows `bytesBilledLimitExceeded`
+with **no bytes processed and no bytes billed**: the query was refused from its
+estimate, before reading anything. The same session then ran untuned Q2
+(16.9 MB) under the same cap without trouble.

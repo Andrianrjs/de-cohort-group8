@@ -4,7 +4,7 @@
 -- They are plain copies of bronze: no partitioning, no clustering, no cleaning.
 -- They are the "before" side of the tuning table (deliverable 2).
 --
--- Run: bq query --use_legacy_sql=false < warehouse/02_native_tables.sql
+-- Run: bq query --use_legacy_sql=false --maximum_bytes_billed=104857600 < warehouse/02_native_tables.sql
 
 CREATE OR REPLACE TABLE `data-engineering-i1.g08_warehouse.orders` AS
 SELECT * FROM `data-engineering-i1.g08_bronze.orders_external`;

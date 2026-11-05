@@ -12,7 +12,7 @@
 --
 -- customer and payment_details are not exposed: personal data, no L04 query needs them.
 --
--- Run: bq query --use_legacy_sql=false < warehouse/01_external_tables.sql
+-- Run: bq query --use_legacy_sql=false --maximum_bytes_billed=104857600 < warehouse/01_external_tables.sql
 
 CREATE OR REPLACE EXTERNAL TABLE `data-engineering-i1.g08_bronze.orders_external`
 WITH PARTITION COLUMNS

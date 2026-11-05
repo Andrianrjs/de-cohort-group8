@@ -2,7 +2,7 @@
 -- The plain tables from 02_native_tables.sql stay as the "before" side.
 -- Measured in docs/warehouse-tuning.md, section 2, with warehouse/measure_tuning.sh.
 --
--- Run: bq query --use_legacy_sql=false < warehouse/03_tuned_tables.sql
+-- Run: bq query --use_legacy_sql=false --maximum_bytes_billed=104857600 < warehouse/03_tuned_tables.sql
 
 -- orders: one partition per month of order_date (37 months).
 CREATE OR REPLACE TABLE `data-engineering-i1.g08_warehouse.orders_month`

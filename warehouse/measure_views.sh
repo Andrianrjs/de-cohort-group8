@@ -12,7 +12,7 @@ W='`data-engineering-i1.g08_warehouse'
 
 stats() {  # run without cache; print bytes processed and any view BigQuery chose
   local id="views_$(date +%s)_$RANDOM$RANDOM"
-  bq query --location=europe-west1 --use_legacy_sql=false --nouse_cache \
+  bq query --location=europe-west1 --use_legacy_sql=false --maximum_bytes_billed=104857600 --nouse_cache \
     --job_id="$id" --max_rows=0 "$1" > /dev/null
   bq --location=europe-west1 show --format=json -j "$id" | python3 -c "
 import sys, json
@@ -27,7 +27,7 @@ row() {  # label | base query | view query
 }
 
 echo '## Rows and collapse ratio'
-bq query --location=europe-west1 --use_legacy_sql=false --nouse_cache --format=pretty "
+bq query --location=europe-west1 --use_legacy_sql=false --maximum_bytes_billed=104857600 --nouse_cache --format=pretty "
 SELECT 'order_items (order lines)' AS source, COUNT(*) AS rows_, 1.0 AS lines_per_row FROM $W.order_items_month\`
 UNION ALL SELECT 'daily_demand (product x day)', COUNT(*), ROUND((SELECT COUNT(*) FROM $W.order_items_month\`) / COUNT(*), 2) FROM $W.daily_demand\`
 UNION ALL SELECT 'monthly_demand (product x month)', COUNT(*), ROUND((SELECT COUNT(*) FROM $W.order_items_month\`) / COUNT(*), 2) FROM $W.monthly_demand\`

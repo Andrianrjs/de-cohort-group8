@@ -5,7 +5,7 @@
 --
 -- JOBS_BY_USER shows your own jobs; with bigquery.jobs.listAll on the project,
 -- replace it with JOBS_BY_PROJECT to see the whole group's usage.
--- Run: bq query --use_legacy_sql=false < warehouse/monitor_usage.sql
+-- Run: bq query --use_legacy_sql=false --maximum_bytes_billed=104857600 < warehouse/monitor_usage.sql
 
 SELECT
   DATE_TRUNC(DATE(creation_time), MONTH) AS month,

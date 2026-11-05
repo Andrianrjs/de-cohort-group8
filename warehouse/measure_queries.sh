@@ -10,10 +10,10 @@ cd "$(dirname "$0")/queries"
 measure() {  # file -> "dry_run_bytes processed_bytes chosen_view"
   local dry id
   # SQL is passed on stdin: the files start with "--" comments, which bq would read as flags.
-  dry=$(bq query --location=europe-west1 --use_legacy_sql=false --dry_run --format=json < "$1" \
+  dry=$(bq query --location=europe-west1 --use_legacy_sql=false --maximum_bytes_billed=104857600 --dry_run --format=json < "$1" \
         | python3 -c "import sys,json; print(json.load(sys.stdin)['statistics']['query']['totalBytesProcessed'])")
   id="q_$(date +%s)_$RANDOM$RANDOM"
-  bq query --location=europe-west1 --use_legacy_sql=false --nouse_cache --job_id="$id" --max_rows=0 < "$1" > /dev/null
+  bq query --location=europe-west1 --use_legacy_sql=false --maximum_bytes_billed=104857600 --nouse_cache --job_id="$id" --max_rows=0 < "$1" > /dev/null
   bq --location=europe-west1 show --format=json -j "$id" | python3 -c "
 import sys, json
 q = json.load(sys.stdin)['statistics']['query']
@@ -36,6 +36,6 @@ done
 echo
 echo 'Q3 answers (units sold):'
 for f in q3_units_well_rated_untuned q3_units_well_rated q3_naive_join; do
-  echo "$f: $(bq query --location=europe-west1 --use_legacy_sql=false --format=csv < "$f.sql" | tail -1)"
+  echo "$f: $(bq query --location=europe-west1 --use_legacy_sql=false --maximum_bytes_billed=104857600 --format=csv < "$f.sql" | tail -1)"
 done
-echo "all units ever sold: $(bq query --location=europe-west1 --use_legacy_sql=false --format=csv 'SELECT SUM(qty) FROM `data-engineering-i1.g08_warehouse.order_items`' | tail -1)"
+echo "all units ever sold: $(bq query --location=europe-west1 --use_legacy_sql=false --maximum_bytes_billed=104857600 --format=csv 'SELECT SUM(qty) FROM `data-engineering-i1.g08_warehouse.order_items`' | tail -1)"
