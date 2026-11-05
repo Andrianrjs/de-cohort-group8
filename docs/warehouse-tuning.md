@@ -43,3 +43,78 @@ How the external tables read bronze:
 The native tables are plain copies: no partitioning, no clustering and no
 cleaning (duplicates and cancelled orders are still there, fixed in L05). They
 are the "before" side of section 2.
+
+## 2 · Partitioning and clustering, before and after
+
+Tables: [`warehouse/03_tuned_tables.sql`](../warehouse/03_tuned_tables.sql).
+Measurements: [`warehouse/measure_tuning.sh`](../warehouse/measure_tuning.sh),
+run on 2026-11-05.
+
+**How we measured.** Every query ran for real with **the query cache turned
+off** (`--nouse_cache`, the CLI's equivalent of unticking *Use cached results*).
+The figure is **bytes processed** (`totalBytesProcessed` of the job), not bytes
+billed: every query here is under BigQuery's 10 MiB billing floor, so billed
+bytes would all be identical. We did not rely on dry runs, because a dry run
+does not see clustering: blocks are skipped only while the query runs.
+
+Before side: the plain copies of section 1. `order_items` has no date of its
+own, so its baseline is `order_items_dated`: the same 416,162 rows with
+`order_date` joined from `orders` (row count unchanged by the join), no layout.
+The test month is August 2026. The rare product `B0CHXWTSM6` has 4 order lines
+in 2 of 38 months; the best-seller `B0BM4GX6TT` has 1,406 lines in 37 of 38.
+
+| # | Table | Change | Query | Bytes before | Bytes after | Ratio |
+|---|---|---|---|---|---|---|
+| 1 | `orders` | partition by month of `order_date` | distinct buyers in August 2026 | 8,616,902 | 204,702 | **42.1x** |
+| 3 | `order_items` | partition by month + cluster `p_id` | units per product in August 2026 | 11,652,536 | 277,004 | **42.1x** |
+| 4 | `order_items` | partition by month + cluster `p_id` | units of the rare product, all time | 8,323,240 | 380,220 | **21.9x** |
+| 5 | `order_items` | partition by month + cluster `p_id` | units of the best-seller, all time | 8,323,240 | 8,319,520 | **1.0x** |
+| 6 | `order_items` | partition by **day** instead of month (both clustered) | units per product in August 2026 | 277,004 | 277,004 | **1.0x** |
+| 6b | `order_items` | partition by **day** instead of month (both clustered) | units of the rare product, all time | 380,220 | 25,900 | **14.7x** |
+| 7 | `review` | cluster `rating` | ids of the reviews rated 5 | 1,781,152 | 1,781,152 | **1.0x** |
+| 8 | `review` | read 2 columns instead of `SELECT *` (no table change) | reviews rated 5 | 32,959,950 | 1,781,152 | **18.5x** |
+| 9 | `product_reviews` | cluster `p_id` | reviews of the rare product | 2,226,440 | 2,226,440 | **1.0x** |
+
+Partition sizes (`INFORMATION_SCHEMA.PARTITIONS`): `order_items` is 44.1 MB
+unpartitioned, 38 monthly partitions of 1.16 MB on average, or 1,113 daily
+partitions of 40 KB. `orders`: 38 monthly partitions of 644 KB.
+
+**What each row says**
+
+- **1 and 3, partitioning pays when the query filters on the partition column.**
+  One month out of 38 is read, so about 1/38 of the bytes plus fixed overhead.
+  The filter must stay comparable with the column (`order_date >= …`); wrapping
+  it in a function like `FORMAT_DATE` or using `IN (SELECT …)` reads everything
+  again (lecture slide, and the first check of our slow-query runbook).
+- **4 and 5, clustering pays only for values that are rare.** The rare product
+  sits in 2 months, so the engine skips every block whose `p_id` range cannot
+  contain it. The best-seller is in 37 of 38 months, in every block's range, so
+  the whole table is read anyway: **1.0x**. Clustering is not a general speed-up;
+  it depends on the value asked for. A second rare product (`6041134546`) read
+  6,413,580 bytes on the monthly table: its id falls inside most blocks' ranges.
+- **6, a finer grain buys nothing for date queries.** A month is a month,
+  whether stored as 1 partition or 31: same bytes.
+- **6b, but daily partitions did help a rare-product query, 14.7x.** This is the
+  opposite of the lecture's measurement (day + cluster saved nothing there). Our
+  reading: with 40 KB partitions, each partition holds a narrow set of products,
+  so most partitions can be skipped on `p_id`; the second rare product shows the
+  same (536,960 bytes daily vs 6,413,580 monthly). We still **keep monthly
+  partitions**: 1,113 partitions of 40 KB is the over-partitioning of L02 (the
+  10,000-partition limit is reached in 27 years of daily data, and small
+  partitions make every date query open many segments), and none of our three
+  analytical questions filters on a single product. If the ML team starts
+  querying one product at a time, revisit this row.
+- **7 and 9, clustering a small table buys nothing.** `review` sorted by
+  `rating` still reads everything: 60% of reviews are rated 5, and the two
+  columns read are 1.8 MB, too small to be split into many blocks.
+  `product_reviews` is 7.3 MB in total: same result.
+- **8, the largest saving needs no table change.** BigQuery stores each column
+  separately; `SELECT *` reads the review text (`r_desc`, `title`), which is most
+  of the table. Asking for two columns cuts the bytes 18.5 times. A question
+  about ratings should never pay for the review text.
+
+**Decision.** The working set used from now on: `orders_month` and
+`order_items_month` (partitioned by month, `order_items` clustered on `p_id`).
+`review` and `product_reviews` stay unclustered; the `_by_rating` and
+`_by_product` copies are kept only as evidence for rows 7 and 9, as is
+`order_items_day` for rows 6 and 6b.
