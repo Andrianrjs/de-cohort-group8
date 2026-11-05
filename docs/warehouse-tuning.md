@@ -178,3 +178,68 @@ with no view built on it; the script prints which view, if any, BigQuery chose.
 - **Not built**: product × week (no consumer in the brief or in our queries asks
   for weeks) and product alone (ratio 10.07, but it loses time, which a demand
   forecast needs).
+
+## 4 · Three analytical queries, costed
+
+SQL: [`warehouse/queries/`](../warehouse/queries/), one file per version.
+Measurements: [`warehouse/measure_queries.sh`](../warehouse/measure_queries.sh),
+run on 2026-11-05: a dry run first (it creates no job, so nothing is billed),
+then a real run with the cache off. Cost = bytes processed / 2^40 × $7.50
+(on demand, `europe-west1`).
+
+The three questions come from the project's consumers:
+
+1. **ML team, daily demand**: units sold per product per day, September 2026.
+2. **Finance, revenue per month**: July to September 2026.
+3. **Marketing**: units ever sold of products that at least one reviewer rated
+   above four (the question that opens lesson 5).
+
+*Untuned* runs the same logic on the plain copies of section 1 (`orders` joined
+to `order_items`). *Tuned* reads the partitioned tables and materialised views
+of sections 2 and 3, names only the columns it needs and filters on the
+partition column.
+
+| Query | Version | Dry run (bytes) | Bytes processed | Cost at $7.50/TiB |
+|---|---|---|---|---|
+| Q1 daily demand | untuned | 15,280,136 | 15,280,136 | $0.000104 |
+| | tuned (`daily_demand`) | 322,168 | 322,168 | $0.000002 |
+| | **ratio** | | **47.4x** | |
+| Q2 revenue per month | untuned | 16,944,784 | 16,944,784 | $0.000116 |
+| | tuned (`monthly_demand`) | 358,056 | 358,056 | $0.000002 |
+| | **ratio** | | **47.3x** | |
+| Q3 units of well-rated products | untuned | 12,330,832 | 12,330,832 | $0.000084 |
+| | tuned (`monthly_demand`) | 8,760,564 | 8,760,564 | $0.000060 |
+| | **ratio** | | **1.4x** | |
+
+Every cost rounds to $0.000, and none is actually charged: each query is
+billed at least 10 MiB ($0.00007), and the first TiB each month is free. The
+euro figure says nothing; **the ratio is what survives a change of scale.** At
+100 times our volume, Q1 untuned would cost a hundred times more and still
+read 47 times more than tuned.
+
+**What each ratio says**
+
+- **Q1 and Q2, 47x**: the partition filter (one month or one quarter out of 38)
+  multiplied by the view's collapse (fewer, pre-aggregated rows) and by reading
+  three columns instead of joining two tables.
+- **Q3, only 1.4x**: the question covers all history, so no partition can be
+  skipped, and most of the bytes are in the subquery that finds the well-rated
+  products (`review` and `product_reviews`, read whole either way; clustering
+  `review` on `rating` saved nothing, section 2, row 7). The only saving is
+  summing 169,749 monthly rows instead of 416,162 order lines.
+
+**Q3 is also a correctness test.** Answers, in units:
+
+| Version | Units | |
+|---|---|---|
+| tuned and untuned (each product counted once) | **1,196,608** | |
+| the obvious join, `order_items ⋈ product_reviews ⋈ review` | 20,679,129 | **17.3x** too many |
+| every unit ever sold | 1,412,070 | |
+
+The obvious join counts each order line once per qualifying review, and returns
+more units than the company has ever sold. Lesson 5 measured the same inflation
+(17.30x, 1,175,110 honest units out of 1,386,640 sold); our figures are slightly
+higher because our connector copy has more order lines (416,162 against the
+lecture's 408,560). Our Q3 finds the rated products first (`p_id IN (…)`) and
+never joins order lines to reviews. The query is cheap and fast in both forms;
+only one of them is true.
