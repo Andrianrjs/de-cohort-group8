@@ -272,7 +272,7 @@ A single query that genuinely needs more passes its own `--maximum_bytes_billed`
 **Not covered, said plainly:**
 
 - **The BigQuery console.** It does not read `~/.bigqueryrc`. A query run in the
-  console is capped only if *More → Query settings → Maximum bytes billed* is
+  console is capped only if *More → Query settings → Advanced options → Maximum bytes billed* is
   filled in for it.
 - **No project-wide quota.** A daily query quota on the project would cap
   everyone, but `data-engineering-i1` is shared by the whole class and only its
