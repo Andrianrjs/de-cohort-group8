@@ -174,7 +174,7 @@ comment repeats the figure.
 
 | # | Defect | Measured | Handled in |
 | --- | --- | --- | --- |
-| 1 | Every order of the history has a twin: another `order_id`, same buyer, same lines, 0 to 4 days later | 111,322 pairs (order *i* and *i* + 111,322); the 4,081 orders above 222,644 have none | Left alone in `stg_orders`: finding a twin needs `order_items`, and staging reads one table. Removed in `intermediate/int_orders_deduplicated`: same buyer, same products and quantities, placed 0 to 4 days after another order; the earliest is kept. Finds all 111,322, plus 1 genuine repeat purchase |
+| 1 | Every order of the history has a twin: another `order_id`, same buyer, same lines, 0 to 4 days later | 111,322 pairs (order *i* and *i* + 111,322); the 4,081 orders above 222,644 have none | Left alone in `stg_orders`: finding a twin needs `order_items`, and staging reads one table. Removed in `intermediate/int_orders_deduplicated`: same buyer, same products and quantities, placed 0 to 4 days after another order; the earliest is kept. Removes all 111,322, plus 4 genuine repeat purchases |
 | 2 | `product.price` has up to 20 decimals; BigQuery could not read the column at all | 35,205 of 42,858 prices have more than 2 decimals | Read as `BIGNUMERIC` (`warehouse/01_external_tables.sql`), rounded to cents in `stg_product` |
 | 3 | Empty product name | 6 products | `stg_product`: `NULLIF(TRIM(p_name), '')` |
 | 4 | Empty or blank review text | 14 empty, 110 single spaces | `stg_review`: `NULLIF(TRIM(r_desc), '')` |

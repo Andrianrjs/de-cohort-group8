@@ -1,0 +1,37 @@
+version: 2
+
+# Silver, second floor: the joins and the business rules. Each test below holds
+# one of them; if it fails, fix the join, never the test.
+
+models:
+  - name: int_orders_deduplicated
+    description: "One row per real order: twin orders removed (data dictionary #1)."
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+
+  - name: int_order_items
+    description: "One row per product per real order, with the order's date and buyer."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [order_id, p_id]
+    columns:
+      - name: order_date
+        data_tests: [not_null]
+
+  - name: int_customer_country
+    description: "One row per customer: the country of their default address."
+    columns:
+      - name: buyer_id
+        # The fan-out guard: two rows for one buyer would repeat their order lines.
+        data_tests: [unique, not_null]
+      - name: country
+        data_tests: [not_null]
+
+  - name: int_product_ratings
+    description: "One row per reviewed product: review count, average rating, and whether any review is above four."
+    columns:
+      - name: p_id
+        # The fan-out guard: reviews must be aggregated before dim_product joins them.
+        data_tests: [unique, not_null]
