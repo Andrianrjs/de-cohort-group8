@@ -1,0 +1,108 @@
+version: 2
+
+# Bronze, as dbt sees it. dbt declares these tables and never writes them.
+# They are the L04 external tables in g08_bronze (warehouse/01_external_tables.sql):
+# BigQuery reads the connector's Parquet files in the bucket at query time,
+# nothing is stored. In SQL: {{ source('bronze', 'orders') }}.
+#
+# Only the seven tables a model reads are declared. customer and
+# payment_details are in the bucket too, but hold personal data and no model
+# needs them (L10).
+#
+# HOW AGE IS MEASURED. loaded_at_field = _connector_extracted_at, the start of
+# the connector run that wrote the row (ADR-0003), not the table metadata.
+# An external table's lastModifiedTime only moves when its DDL is re-run: on
+# 2026-11-06 it said 2026-11-05 (the L04 DDL) while the newest data was from
+# 2026-11-03 17:06 UTC. MAX(_connector_extracted_at) is computed by BigQuery on
+# the files it actually reads, so it is the age of what gold is built from.
+# Known gap: orders and order_items read every ingested_date= folder, so a run
+# that crashed half-way through writing would still look fresh.
+#
+# THRESHOLDS assume the connector runs once a day (the L07 DAG; nothing is
+# scheduled before that, so until then every source reports ERROR, truthfully).
+# `dbt source freshness` checks them; `dbt build` does not.
+
+sources:
+  - name: bronze
+    description: "Bronze. Written by the L03 connector (ingestion/extract_tables.py) into gs://data-engineering-i1-g08/bronze/connector/, exposed by L04 as external tables. dbt never writes here."
+    database: data-engineering-i1
+    schema: g08_bronze
+    config:
+      loaded_at_field: _connector_extracted_at
+
+    tables:
+      # --- Incremental streams: every run appends the new rows ---------------
+      - name: orders
+        identifier: orders_external
+        description: "One row per order as extracted; at-least-once, so an order can appear twice after a crashed run. Incremental on (order_date, order_id)."
+        config:
+          # warn 26h: the daily run is late (24h, plus 2h for a slow run).
+          # error 48h: a whole day of sales is missing, so the ML team's
+          # forecast for tomorrow is built without yesterday.
+          freshness:
+            warn_after: {count: 26, period: hour}
+            error_after: {count: 48, period: hour}
+
+      - name: order_items
+        identifier: order_items_external
+        description: "One row per product per order as extracted; at-least-once. Carries no date: dated through orders."
+        config:
+          # Same as orders: units sold come from here, so a missing day breaks
+          # the same daily forecast, for the same people.
+          freshness:
+            warn_after: {count: 26, period: hour}
+            error_after: {count: 48, period: hour}
+
+      # --- Full-refresh snapshots: the external table points at one snapshot --
+      - name: product
+        identifier: product_external
+        description: "Product catalogue, one complete snapshot (snapshot=20261103T170624Z)."
+        config:
+          # As strict as orders, for a different reason: a product created
+          # after the snapshot sells with no row in dim_product, so its units
+          # fall out of every per-product figure the ML team reads.
+          freshness:
+            warn_after: {count: 26, period: hour}
+            error_after: {count: 48, period: hour}
+
+      - name: customer_shipping
+        identifier: customer_shipping_external
+        description: "Customer to saved address, with the is_default flag. One snapshot."
+        config:
+          # As strict as orders: a buyer whose address is newer than the
+          # snapshot has orders with no delivery country, so fct_daily_demand
+          # under-counts that country and nothing says so.
+          freshness:
+            warn_after: {count: 26, period: hour}
+            error_after: {count: 48, period: hour}
+
+      - name: shipping_details
+        identifier: shipping_details_external
+        description: "One row per address. Only country is read; the other columns are personal data (see data dictionary, L10)."
+        config:
+          # Same reason as customer_shipping: the two together give an order
+          # its country, so they must be as fresh as the orders they serve.
+          freshness:
+            warn_after: {count: 26, period: hour}
+            error_after: {count: 48, period: hour}
+
+      - name: review
+        identifier: review_external
+        description: "One row per review: rating, title, text. One snapshot."
+        config:
+          # warn 7 days, error 14: ratings only feed the per-product rating
+          # (marketing's "rated above four" question). A week of new reviews
+          # moves the average of a few products; nothing daily depends on it.
+          freshness:
+            warn_after: {count: 7, period: day}
+            error_after: {count: 14, period: day}
+
+      - name: product_reviews
+        identifier: product_reviews_external
+        description: "Bridge between product and review: many-to-many. One snapshot."
+        config:
+          # Same as review: it only links reviews to products, and is useless
+          # fresher than the reviews it links.
+          freshness:
+            warn_after: {count: 7, period: day}
+            error_after: {count: 14, period: day}
