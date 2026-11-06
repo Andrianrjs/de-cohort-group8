@@ -101,6 +101,50 @@ flowchart LR
 Delivery guarantees, failure modes and where credentials live:
 `docs/ingestion-failure-modes.md`. Why each mode: ADR-0003.
 
+## What exists today (end of L04)
+
+Bronze stays in the bucket. BigQuery reads it through external tables, and the
+working set is copied into native, partitioned tables with two materialised
+views on top. Every query is capped at 100 MiB.
+
+```mermaid
+flowchart LR
+  subgraph gcs["gs://data-engineering-i1-g08, europe-west1"]
+    conn[(bronze/connector/TABLE/<br/>7 tables used)]
+  end
+
+  subgraph bqb["BigQuery dataset g08_bronze: external tables, no data stored"]
+    ext["7 tables TABLE_external<br/>orders, order_items: every ingested_date<br/>5 others: latest snapshot only"]
+  end
+
+  subgraph bqw["BigQuery dataset g08_warehouse: native tables"]
+    plain["Plain copies (the 'before')<br/>orders, order_items, review, product_reviews"]
+    tuned["orders_month: partition by month<br/>order_items_month: partition by month,<br/>cluster p_id, order_date joined in"]
+    mv["Materialised views<br/>daily_demand: product x day, ratio 1.14<br/>monthly_demand: product x month, ratio 2.45"]
+  end
+
+  cap["maximum_bytes_billed = 100 MiB<br/>on every query + ~/.bigqueryrc"]
+
+  conn -- "read in place" --> ext
+  ext -- "CREATE TABLE AS SELECT<br/>4 working-set tables" --> plain
+  plain -- "partition + cluster" --> tuned
+  tuned -- "refreshed incrementally" --> mv
+  mv --> ml[ML team: daily demand]
+  mv --> fin[Finance: revenue per month]
+  tuned --> mkt[Marketing: well-rated products]
+  cap -.-> bqw
+```
+
+- **What is loaded and why, before/after bytes, collapse ratio, query costs,
+  the cap:** [warehouse-tuning.md](warehouse-tuning.md). SQL in
+  [`warehouse/`](../warehouse/).
+- **Pricing:** on demand, [ADR-0004](adr/0004-warehouse-pricing.md); the
+  workload is about 14,000 times below the point where capacity is cheaper.
+- **When a query gets slow:** [runbooks/slow-query.md](runbooks/slow-query.md).
+- **Still not silver.** The native tables are copies of bronze: duplicates and
+  cancelled orders are still counted, so the numbers are fast but not yet
+  right. Lesson 5 builds silver and gold with dbt.
+
 ## Layers
 
 | Layer | What lands here | What it guarantees | Who reads it |
@@ -116,6 +160,7 @@ Delivery guarantees, failure modes and where credentials live:
 | [0001](adr/0001-target-architecture.md) | Two-tier platform: raw files in Cloud Storage, modelled layers in BigQuery | Accepted |
 | [0002](adr/0002-bronze-layout.md) | Bronze as Snappy Parquet, partitioned by month on the business date for `orders`, `payment` and `subscription` | Accepted |
 | [0003](adr/0003-ingestion-modes.md) | Batch with a keyset cursor for orders, a hand-built connector for 9 tables, at-least-once Kafka consumer for the clickstream | Accepted |
+| [0004](adr/0004-warehouse-pricing.md) | BigQuery on demand, per byte processed, with a 100 MiB cap per query | Accepted |
 
 ## Change log
 
@@ -124,3 +169,4 @@ Delivery guarantees, failure modes and where credentials live:
 | L01 | First version: target architecture, medallion layers and their guarantees |
 | L02 | "What exists today" diagram: the bucket, its region, layout, lifecycle and who can read it. Bronze row corrected: monthly business-date partitions, not ingestion date |
 | L03 | "End of L03" diagram: three automated paths into bronze (extractor, connector, Kafka consumer) and the dead letter queue |
+| L04 | "End of L04" diagram: the BigQuery datasets `g08_bronze` (external tables) and `g08_warehouse` (partitioned working set, materialised views), the byte cap, ADR-0004 |

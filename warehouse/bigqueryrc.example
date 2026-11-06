@@ -1,0 +1,8 @@
+# bq CLI defaults (Data Engineering course, group 08, L04 deliverable 7).
+# Every query run with bq refuses to bill more than 100 MiB (104,857,600 bytes).
+# Override for one query with --maximum_bytes_billed=<bytes> on the command line.
+--location=europe-west1
+
+[query]
+--use_legacy_sql=false
+--maximum_bytes_billed=104857600
