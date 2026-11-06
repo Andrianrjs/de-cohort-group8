@@ -20,6 +20,7 @@ venv/
 transform/target/
 transform/dbt_packages/
 transform/logs/
+transform/.user.yml
 
 # Terraform (the .terraform.lock.hcl file is committed on purpose)
 .terraform/

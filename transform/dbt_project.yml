@@ -1,0 +1,31 @@
+# What makes transform/ a dbt project. dbt refuses to run without it.
+name: 'albert'
+version: '1.0.0'
+
+# Must match the top-level key in profiles.yml.
+profile: 'albert'
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+clean-targets: ["target", "dbt_packages"]
+
+# Where each layer lands. The profile's dataset is `g08`; dbt appends the
+# folder's +schema, so staging and intermediate build into g08_silver and
+# marts into g08_gold (dbt's default naming, no macro). One dataset per layer
+# lets L10 grant access to gold without silver.
+#
+# Materialisations: silver as views, gold as tables. Decision and rejected
+# alternatives: docs/adr/0005-materialisations.md.
+models:
+  albert:
+    staging:
+      +schema: silver
+      +materialized: view
+    intermediate:
+      +schema: silver
+      +materialized: view
+    marts:
+      +schema: gold
+      +materialized: table

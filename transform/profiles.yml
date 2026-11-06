@@ -1,0 +1,16 @@
+# How dbt reaches BigQuery. Committed on purpose: method oauth uses the
+# gcloud login of whoever runs it (`gcloud auth application-default login`),
+# so this file holds no key and no secret. Nothing to copy before a build.
+albert:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: data-engineering-i1   # the shared course project, which pays
+      dataset: g08                   # base name: models land in g08_silver / g08_gold
+      location: europe-west1         # same region as g08_bronze and the bucket
+      threads: 4
+      # Same cap as every L04 query (warehouse/bigqueryrc.example): a model
+      # that would scan more than 100 MiB fails instead of billing.
+      maximum_bytes_billed: 104857600
