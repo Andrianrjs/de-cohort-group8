@@ -252,6 +252,18 @@ lecture's 408,560). Our Q3 finds the rated products first (`p_id IN (…)`) and
 never joins order lines to reviews. The query is cheap and fast in both forms;
 only one of them is true.
 
+## 5 · Pricing model
+
+On demand, per byte processed, not capacity: our workload is about 14,000
+times below the point where 50 rented slots become cheaper. Workload figures,
+crossover arithmetic and the thresholds that would change the decision:
+[ADR-0004](adr/0004-warehouse-pricing.md).
+
+## 6 · When a query gets slow
+
+Step-by-step diagnosis (cache, bytes processed, partitions, longest stage,
+rows in versus out, skew): [runbooks/slow-query.md](runbooks/slow-query.md).
+
 ## 7 · The cap: `maximum_bytes_billed`
 
 On demand has no ceiling by default (ADR-0004), so every query is capped.
