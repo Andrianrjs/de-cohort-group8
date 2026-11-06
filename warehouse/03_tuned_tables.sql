@@ -4,7 +4,7 @@
 --
 -- Run: bq query --use_legacy_sql=false --maximum_bytes_billed=104857600 < warehouse/03_tuned_tables.sql
 
--- orders: one partition per month of order_date (37 months).
+-- orders: one partition per month of order_date (38 months).
 CREATE OR REPLACE TABLE `data-engineering-i1.g08_warehouse.orders_month`
 PARTITION BY DATE_TRUNC(order_date, MONTH) AS
 SELECT * FROM `data-engineering-i1.g08_warehouse.orders`;
