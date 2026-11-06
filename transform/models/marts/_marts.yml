@@ -1,0 +1,96 @@
+version: 2
+
+# Gold: the star schema of docs/model/star-daily-demand.md. Every fact states
+# its grain in its description and tests it; every key in a fact must exist in
+# its dimension. If a grain test fails, fix the join that fanned out: never
+# remove the test.
+
+models:
+  - name: fct_order_items
+    description: "One row per product per real order. GRAIN: (order_id, p_id)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [order_id, p_id]
+    columns:
+      - name: p_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: p_id
+      - name: order_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: country
+        data_tests:
+          # A warning: buyers newer than the address snapshot have no country
+          # (78 orders on 2026-11-06). Known, kept, reported on every build.
+          - not_null:
+              config: {severity: warn}
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country
+      - name: qty
+        data_tests: [not_null]
+      - name: line_revenue
+        data_tests: [not_null]
+
+  - name: fct_daily_demand
+    description: "One row per product per delivery country per day. GRAIN: (p_id, country, order_date)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [p_id, country, order_date]
+    columns:
+      - name: p_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: p_id
+      - name: country
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country
+      - name: order_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_day
+      - name: units_sold
+        data_tests: [not_null]
+
+  - name: dim_product
+    description: "One row per product. GRAIN: p_id."
+    columns:
+      - name: p_id
+        data_tests: [unique, not_null]
+      - name: product_name
+        data_tests:
+          # A warning: 6 products have no name in the source (data dictionary #3).
+          - not_null:
+              config: {severity: warn}
+
+  - name: dim_country
+    description: "One row per delivery country. GRAIN: country."
+    columns:
+      - name: country
+        data_tests: [unique, not_null]
+
+  - name: dim_date
+    description: "One row per calendar day, first to last order day. GRAIN: date_day."
+    columns:
+      - name: date_day
+        data_tests: [unique, not_null]

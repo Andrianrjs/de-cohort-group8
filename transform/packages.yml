@@ -1,0 +1,6 @@
+# dbt_utils provides unique_combination_of_columns (the grain tests),
+# accepted_range and generate_surrogate_key. The exact version installed is
+# pinned in package-lock.yml, which is committed too.
+packages:
+  - package: dbt-labs/dbt_utils
+    version: [">=1.1.0", "<2.0.0"]

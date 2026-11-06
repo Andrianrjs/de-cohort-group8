@@ -44,9 +44,15 @@ OPTIONS (
   uris = ['gs://data-engineering-i1-g08/bronze/connector/product_reviews/snapshot=20261103T170624Z/*.parquet']
 );
 
+-- product.price is a Parquet decimal with scale 20 (up to 20 digits after the
+-- point). NUMERIC holds 9 at most, so without decimal_target_types any query
+-- reading price fails ("Value will lose precision after scaling down to NUMERIC
+-- type"). BigQuery now picks NUMERIC where it fits and BIGNUMERIC otherwise; the
+-- files are unchanged. Rounding to cents is silver's job (stg_product, L05).
 CREATE OR REPLACE EXTERNAL TABLE `data-engineering-i1.g08_bronze.product_external`
 OPTIONS (
   format = 'PARQUET',
+  decimal_target_types = ['NUMERIC', 'BIGNUMERIC'],
   uris = ['gs://data-engineering-i1-g08/bronze/connector/product/snapshot=20261103T170624Z/*.parquet']
 );
 

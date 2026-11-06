@@ -145,6 +145,53 @@ flowchart LR
   cancelled orders are still counted, so the numbers are fast but not yet
   right. Lesson 5 builds silver and gold with dbt.
 
+## What exists today (end of L05)
+
+dbt builds silver and gold from the bronze external tables. Silver is views
+(nothing stored), gold is tables rebuilt on every `dbt build`
+([ADR-0005](adr/0005-materialisations.md)). The project is in
+[`transform/`](../transform/) and runs in the course's Docker image.
+
+```mermaid
+flowchart LR
+  subgraph bqb["g08_bronze: external tables (L04)"]
+    src["7 sources<br/>sources.yml, freshness per table"]
+  end
+
+  subgraph bqs["g08_silver: views"]
+    stg["staging: 7 stg_ models<br/>one per source, no joins,<br/>one named defect each"]
+    int["intermediate: 4 int_ models<br/>twin orders removed,<br/>lines dated, country per buyer,<br/>ratings per product"]
+  end
+
+  subgraph bqg["g08_gold: tables"]
+    fct["fct_order_items (order_id, p_id)<br/>fct_daily_demand (p_id, country, order_date)"]
+    dim["dim_product, dim_country, dim_date"]
+  end
+
+  src --> stg --> int --> fct
+  int --> dim
+  fct --> ml[ML team: daily demand]
+  fct --> fin[Analysts, finance: revenue]
+  dim --> mkt[Marketing: well-rated products]
+```
+
+- **Defects, and the one model that fixes each:**
+  [data-dictionary.md](data-dictionary.md), "Defects, and where silver handles
+  them". The largest: every order of the history has a twin (111,322), removed
+  in `int_orders_deduplicated`.
+- **Grains and the star:** [model/star-daily-demand.md](model/star-daily-demand.md).
+  Each fact states its grain and a uniqueness test holds it.
+- **Acceptance criteria:** [acceptance-criteria.md](acceptance-criteria.md):
+  12 checked by a test on every build, 4 named as untestable with why. Last
+  `dbt build`, 2026-11-06: PASS=79 WARN=4 ERROR=0. The warnings are known
+  facts of the data (no country for 78 orders, 15 lines at 0.00, 6 products
+  with no name).
+- **Lineage:** [lineage.md](lineage.md).
+- **Still by hand:** someone types `dbt build`, so gold is as fresh as the
+  last person who did, and `dbt source freshness` reports every daily source
+  in error. Lesson 7 schedules it. `g08_warehouse` (L04) is no longer read by
+  anything; gold replaces it.
+
 ## Layers
 
 | Layer | What lands here | What it guarantees | Who reads it |
@@ -161,6 +208,7 @@ flowchart LR
 | [0002](adr/0002-bronze-layout.md) | Bronze as Snappy Parquet, partitioned by month on the business date for `orders`, `payment` and `subscription` | Accepted |
 | [0003](adr/0003-ingestion-modes.md) | Batch with a keyset cursor for orders, a hand-built connector for 9 tables, at-least-once Kafka consumer for the clickstream | Accepted |
 | [0004](adr/0004-warehouse-pricing.md) | BigQuery on demand, per byte processed, with a 100 MiB cap per query | Accepted |
+| [0005](adr/0005-materialisations.md) | Silver as views, gold as tables rebuilt on every run | Accepted |
 
 ## Change log
 
@@ -170,3 +218,4 @@ flowchart LR
 | L02 | "What exists today" diagram: the bucket, its region, layout, lifecycle and who can read it. Bronze row corrected: monthly business-date partitions, not ingestion date |
 | L03 | "End of L03" diagram: three automated paths into bronze (extractor, connector, Kafka consumer) and the dead letter queue |
 | L04 | "End of L04" diagram: the BigQuery datasets `g08_bronze` (external tables) and `g08_warehouse` (partitioned working set, materialised views), the byte cap, ADR-0004 |
+| L05 | "End of L05" diagram: the dbt project in `transform/`, silver as views in `g08_silver`, gold as tables in `g08_gold`, ADR-0005 |
