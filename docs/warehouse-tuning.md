@@ -25,8 +25,16 @@ from the same run, so orders and their lines match, and its columns are typed.
 | `product_reviews` | 111,322 | **native** (7.3 MB) | the join between `review` and products; queried with `review` |
 | `product` | 42,858 | external | small, read whole as a lookup, never filtered by date |
 | `customer_shipping` | 200,001 | external | needed for the delivery-country dimension in L05, not queried in L04 |
-| `shipping_details` | 200,001 | external | same as `customer_shipping` |
+| `shipping_details` | 200,001 | external | holds `country`, needed for the delivery-country dimension in L05; not queried in L04. **Personal data** (see below) |
 | `customer`, `payment_details` | — | **not exposed** | personal data; no L04 query needs them |
+
+**`shipping_details_external` exposes personal data.** Besides `country`, the
+table carries `street_address`, `phone`, `zip`, `city` and `state`, all marked
+personal in [`data-dictionary.md`](data-dictionary.md). It is exposed anyway
+because L05 needs `country`, and nothing else in bronze holds it. Today anyone
+with a role on the shared project can read it, as for the bucket
+([`infra/iam.md`](../infra/iam.md)). L10 must restrict it: either limit access
+to `g08_bronze`, or keep only `address_id` and `country` downstream.
 
 Row counts match the connector's two runs recorded in ADR-0003
 (226,724 + 1 orders, 416,161 + 1 order lines; snapshots unchanged).

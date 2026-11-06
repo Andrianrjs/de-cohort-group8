@@ -11,6 +11,8 @@
 -- Latest snapshot on 2026-11-05: snapshot=20261103T170624Z.
 --
 -- customer and payment_details are not exposed: personal data, no L04 query needs them.
+-- shipping_details IS exposed although it holds personal data (street_address, phone,
+-- zip, city, state): L05 needs its country column. L10 must restrict access to it.
 --
 -- Run: bq query --use_legacy_sql=false --maximum_bytes_billed=104857600 < warehouse/01_external_tables.sql
 
