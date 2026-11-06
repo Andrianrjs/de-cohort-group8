@@ -163,6 +163,34 @@ from the legacy CSV export, by `scripts/csv_to_parquet.py`.
 - **Inconsistent naming:** products are `p_id` everywhere except
   `wishlist_item.product_id`.
 
+## Defects, and where silver handles them (L05)
+
+Measured on 2026-11-06 in `g08_bronze` (connector snapshot
+`20261103T170624Z`, orders up to id 226,725). Sources: the company's dataset card
+(`albert-marketplace/docs/dataset-card.md`, "Deliberate defects"), the list above,
+and our own queries. Each defect is fixed in exactly one model of
+`transform/models/`, or left alone with the reason given. The model's header
+comment repeats the figure.
+
+| # | Defect | Measured | Handled in |
+| --- | --- | --- | --- |
+| 1 | Every order of the history has a twin: another `order_id`, same buyer, same lines, 0 to 4 days later | 111,322 pairs (order *i* and *i* + 111,322); the 4,081 orders above 222,644 have none | Left alone in `stg_orders`: finding a twin needs `order_items`, and staging reads one table. Removed in `intermediate/int_orders_deduplicated`: same buyer, same products and quantities, placed 0 to 4 days after another order; the earliest is kept. Finds all 111,322, plus 1 genuine repeat purchase |
+| 2 | `product.price` has up to 20 decimals; BigQuery could not read the column at all | 35,205 of 42,858 prices have more than 2 decimals | Read as `BIGNUMERIC` (`warehouse/01_external_tables.sql`), rounded to cents in `stg_product` |
+| 3 | Empty product name | 6 products | `stg_product`: `NULLIF(TRIM(p_name), '')` |
+| 4 | Empty or blank review text | 14 empty, 110 single spaces | `stg_review`: `NULLIF(TRIM(r_desc), '')` |
+| 5 | "No value" written as text (`NA`, `N/A`, `None`, and other cases of them) | 36 titles, 24 texts (20 and 13 with the dataset card's exact spellings) | `stg_review`: set to NULL, case ignored |
+| 6 | Order lines at 0.00: products priced under half a cent | 30 lines, 5 products, 30 orders | Left alone: they are real sales, and their units count for demand. A warning test on the marts reports them on every build |
+| 7 | `customer_shipping.is_default` is text, `'0'` or `'1'` | all 200,001 rows; 100,000 defaults, one per customer | `stg_customer_shipping`: cast to integer |
+| 8 | `review.seller_product_flag` is `S` on every row | 111,322 rows | Not selected in `stg_review` |
+| 9 | `discount` is empty, so `orders.discount_id` points nowhere | `discount_id` is NULL on all 226,725 orders | Kept as it is in `stg_orders`; no model reads discounts. The empty tables are not declared in `sources.yml` |
+| 10 | Two person identifiers: `customer_shipping.c_id`, `orders.buyer_id` | 100,077 buyers in orders; 77 of them (78 orders) have no address in the snapshot | Left alone in staging. "`c_id` is `buyer_id`" is written in the intermediate model that joins them |
+| 11 | `wishlist_item.product_id` instead of `p_id` | | Left alone: no model reads the wishlist |
+| 12 | A snapshot is complete only with its `_SUCCESS` file | | Left alone: the L04 external tables point at one complete snapshot |
+| 13 | `orders` exists three times in bronze | | `sources.yml` reads only the connector copy |
+| 14 | The connector is at-least-once: a crashed run can write a row twice (ADR-0003) | 0 duplicate keys today | `stg_orders` and `stg_order_items` keep one row per key, the latest extraction |
+| 15 | Pandas index column `Unnamed: 0` | Not in the connector's files: it reads PostgreSQL, not the CSVs | Nothing to do. It was removed at landing for the L02 CSVs |
+| 16 | Personal data next to columns we need | | Not selected: `shipping_details` keeps `address_id` and `country` only; `review.buyer_id` is dropped. Passwords and card numbers are in tables no model reads (L10) |
+
 
 ## Clickstream (L03)
 

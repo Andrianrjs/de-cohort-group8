@@ -1,0 +1,110 @@
+version: 2
+
+# Silver, first floor: one view per bronze table, no joins. Each model's header
+# comment names the defect it fixes, with its figure; the full list is in
+# docs/data-dictionary.md ("Defects, and where silver handles them").
+# The tests below check that each fix holds on every build.
+
+models:
+  - name: stg_orders
+    description: "One row per order_id, as recorded (twin orders still present: see int_orders_deduplicated)."
+    columns:
+      - name: order_id
+        data_tests: [unique, not_null]
+      - name: buyer_id
+        data_tests: [not_null]
+      - name: order_date
+        data_tests: [not_null]
+
+  - name: stg_order_items
+    description: "One row per product per order."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [order_id, p_id]
+    columns:
+      - name: order_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
+      - name: p_id
+        data_tests: [not_null]
+      - name: qty
+        data_tests: [not_null]
+      - name: price_at_purchase
+        data_tests: [not_null]
+
+  - name: stg_product
+    description: "One row per product. Price in euros, rounded to cents."
+    columns:
+      - name: p_id
+        data_tests: [unique, not_null]
+      - name: product_name
+        data_tests:
+          # A warning, not an error: 6 products have no name in the source.
+          # That is a fact about the company, reported on every build.
+          - not_null:
+              config: {severity: warn}
+      - name: price
+        data_tests: [not_null]
+
+  - name: stg_review
+    description: "One row per review. Empty, blank and NA-like title and text are NULL."
+    columns:
+      - name: review_id
+        data_tests: [unique, not_null]
+      - name: rating
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+                quote: false
+
+  - name: stg_product_reviews
+    description: "One row per (p_id, review_id) link."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [p_id, review_id]
+    columns:
+      - name: p_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_product')
+                field: p_id
+      - name: review_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_review')
+                field: review_id
+
+  - name: stg_customer_shipping
+    description: "One row per saved address of a customer. is_default is 1 for the default address."
+    columns:
+      - name: address_id
+        data_tests: [unique, not_null]
+      - name: c_id
+        data_tests: [not_null]
+      - name: is_default
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false
+
+  - name: stg_shipping_details
+    description: "One row per address: its country only (the rest is personal data, left in bronze)."
+    columns:
+      - name: address_id
+        data_tests: [unique, not_null]
+      - name: country
+        data_tests: [not_null]
