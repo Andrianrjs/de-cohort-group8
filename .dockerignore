@@ -1,0 +1,52 @@
+# What `docker build` never sends to the daemon, for EVERY image built from
+# this repository.
+#
+# Docker reads only the .dockerignore at the root of the build context, so both
+# images are built with the repository root as context:
+#   docker build -f ingestion/Dockerfile -t ... .
+#   docker build -f transform/Dockerfile -t ... .
+# Built from inside ingestion/ or transform/ instead, this file would not apply.
+#
+# A file left out here cannot reach an image, whatever a Dockerfile copies,
+# including a careless `COPY . .` written in a hurry. A secret that reaches an
+# image cannot be removed from it: layers are additive, and anyone who pulled it
+# keeps it. The only remedy then is to rotate the credential.
+
+# Secrets: environment files and Google credentials, at any depth
+**/.env
+**/.env.*
+**/*-key.json
+**/*credentials*.json
+**/service-account*.json
+**/application_default_credentials.json
+
+# Virtualenvs and Python caches
+**/.venv
+**/venv
+**/__pycache__
+**/*.py[cod]
+
+# Git history: large, and it can hold secrets that were removed later
+.git
+
+# Local data: nothing an image needs, and possibly personal data
+**/*.parquet
+data/
+bronze_out/
+legacy_csv/
+*.tar.gz
+
+# dbt output, rebuilt inside the image or at run time
+transform/target/
+transform/dbt_packages/
+transform/logs/
+transform/.user.yml
+
+# Airflow, Terraform state (holds secrets in clear), editors and OS
+orchestration/logs/
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+.idea/
+**/.DS_Store
