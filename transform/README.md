@@ -7,8 +7,11 @@ Named `transform/` rather than `dbt/` because the L05 project step places every
 deliverable under `transform/` (`transform/models/sources.yml`,
 `transform/models/staging/`, `transform/models/marts/`).
 
-In **L06** the dbt runner gets its Dockerfile here. In **L10** the PII-redaction
-model joins it.
+Since **L06** the project is also an image, built from
+[`Dockerfile`](Dockerfile): that image is what runs the pipeline (root
+`README.md`, "Run the jobs from their images"). The steps below, with the
+course image and this folder mounted, remain the way to develop a model. In
+**L10** the PII-redaction model joins it.
 
 ## Where it reads and writes
 
