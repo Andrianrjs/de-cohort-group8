@@ -5,7 +5,8 @@
 # packages are installed at build time, and it does not run as root.
 #
 # Build from the REPOSITORY ROOT, so that /.dockerignore applies:
-#   docker build --platform linux/amd64 -f transform/Dockerfile -t dbt:<YYYY-MM-DD> .
+#   docker build --platform linux/amd64 -f transform/Dockerfile -t $REPO/group8-transform:<YYYY-MM-DD>-<short-sha> .
+#   (tag scheme and REPO: docs/adr/0006-image-tags.md and README.md, "Build a new release")
 
 # Pinned at both ends, like ingestion/Dockerfile: same base, same digest.
 FROM python:3.12.14-slim-bookworm@sha256:392307d22300de8b5986851a12d9176dfc0fc073e65bf6523ebd7dcbeb23564e
