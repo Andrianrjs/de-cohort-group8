@@ -130,10 +130,16 @@ Another dbt command goes after the image
 name, e.g. `... group8-transform:2026-11-18-a6db6ab dbt source freshness`.
 
 The ingestion image needs the company's PostgreSQL (its `compose.yaml`, from
-the course site, running) and the bronze bucket:
+the course site, running) and the bronze bucket. The container joins the
+source's Docker network, whose name Compose builds from the folder
+`compose.yaml` was started in, so look it up first:
 
 ```bash
-docker run --rm --platform linux/amd64 --network albert-marketplace_default \
+docker network ls                    # the one ending in _default, e.g. albert-marketplace_default
+docker compose ps --services         # run next to compose.yaml: the Postgres service name is PGHOST
+NETWORK=albert-marketplace_default   # replace with yours
+REPO=europe-west1-docker.pkg.dev/data-engineering-i1/dataeng
+docker run --rm --platform linux/amd64 --network $NETWORK \
   -e PGHOST=db -e PGPORT=5432 -e PGDATABASE=marketplace -e PGUSER=postgres -e PGPASSWORD=postgres \
   -e BRONZE_BUCKET=data-engineering-i1-g08 \
   -v "$HOME/.config/gcloud/application_default_credentials.json:/secrets/adc.json:ro" \
