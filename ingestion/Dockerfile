@@ -8,7 +8,8 @@
 # picks the job at run time (see README.md, "Run the jobs from their images").
 #
 # Build from the REPOSITORY ROOT, so that /.dockerignore applies:
-#   docker build --platform linux/amd64 -f ingestion/Dockerfile -t ingestion:<YYYY-MM-DD> .
+#   docker build --platform linux/amd64 -f ingestion/Dockerfile -t $REPO/group8-ingestion:<YYYY-MM-DD>-<short-sha> .
+#   (tag scheme and REPO: docs/adr/0006-image-tags.md and README.md, "Build a new release")
 
 # Pinned at both ends: the exact Python patch release and the exact Debian
 # (3.12.14, bookworm), and the digest, because an official tag is rebuilt in
