@@ -16,8 +16,8 @@ the end of the course it holds the platform your group defends orally:
 
 | Name | GitHub | Role |
 |---|---|---|
-| Rajesy Ny Andrian Raveloarimanga | [@Andrianrjs](https://github.com/Andrianrjs) | Ingestion & bronze (L02, L03, L06 ingestion) |
-| Ugo Reboullet | | Warehouse & transformation (L04, L05, L06 dbt) |
+| Rajesy Ny Andrian Raveloarimanga | [@Andrianrjs](https://github.com/Andrianrjs) | Ingestion & bronze (L02, L03) |
+| Ugo Reboullet | | Warehouse & transformation (L04, L05, L06) |
 | Clémence Marco | | Orchestration, IaC & governance (L07–L10) |
 
 ## How this repo grows
