@@ -1,0 +1,4 @@
+# The dbt runner's dependencies, pinned. Same versions as the course image
+# charlestng/dbt-bigquery:1.12.1 that L05 was built and tested with.
+dbt-core==1.12.5
+dbt-bigquery==1.12.1

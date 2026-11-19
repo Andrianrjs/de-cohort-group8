@@ -1,0 +1,7 @@
+# The ingestion image's dependencies, each pinned to an exact version
+# (latest release on PyPI on 2026-11-18, with a wheel for Python 3.12 on
+# linux/amd64, so nothing is compiled at build time).
+psycopg[binary]==3.3.9      # PostgreSQL client (extract_tables.py, extract_orders.py)
+pyarrow==26.0.1             # Parquet writer and the Cloud Storage filesystem
+jsonschema==4.26.0          # clickstream event validation (consume_clickstream.py)
+confluent-kafka==2.16.2     # Kafka consumer (consume_clickstream.py)

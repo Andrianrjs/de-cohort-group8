@@ -192,6 +192,48 @@ flowchart LR
   in error. Lesson 7 schedules it. `g08_warehouse` (L04) is no longer read by
   anything; gold replaces it.
 
+## What exists today (end of L06)
+
+Both jobs are images, pinned at both ends (base image by version and digest,
+every direct dependency by version), running as a non-root user, with no
+secret inside: `.dockerignore` at the root keeps `.env`, keys and `.git` out of
+every build, and credentials are mounted read-only at run time. They live in
+the course's Artifact Registry repository, tagged with build date and commit
+([ADR-0006](adr/0006-image-tags.md)).
+
+```mermaid
+flowchart LR
+  subgraph repo["this repository"]
+    di[".dockerignore<br/>(root: every build)"]
+    ingd["ingestion/Dockerfile"]
+    dbtd["transform/Dockerfile"]
+  end
+
+  subgraph ar["Artifact Registry: dataeng (europe-west1, shared by the course)"]
+    ingi["group8-ingestion:2026-11-18-a6db6ab<br/>114 MB, user ingest"]
+    dbti["group8-transform:2026-11-18-a6db6ab<br/>289 MB, user dbt"]
+  end
+
+  ingd -- "docker build, linux/amd64" --> ingi
+  dbtd -- "docker build, linux/amd64" --> dbti
+  ingi -- "docker run: extract_tables.py (default),<br/>extract_orders.py, consume_clickstream.py" --> bronze[(bucket: bronze)]
+  dbti -- "docker run: dbt build" --> gold[(BigQuery: g08_silver, g08_gold)]
+  pg[(company PostgreSQL)] --> ingi
+  adc["Google credentials<br/>mounted read-only at run time"] -.-> ingi
+  adc -.-> dbti
+```
+
+- **Reproduced from nothing:** [reproduce.md](reproduce.md). The ingestion
+  image was deleted, pulled back by tag and run again: 42,858 rows both times,
+  same digest at push and pull. The dbt image run from the registry gives
+  `PASS=79 WARN=4 ERROR=0`, as in L05.
+- **How a teammate runs them:** `README.md`, "Run the jobs from their images".
+- **Retention:** the release in use and the one before it. The deletion that
+  enforces it was run and refused: no student role can delete in `dataeng`
+  (ADR-0006, with the audit log). Our test image is still there.
+- **Still by hand:** someone types `docker run`. Lesson 7 schedules exactly
+  these tags.
+
 ## Layers
 
 | Layer | What lands here | What it guarantees | Who reads it |
@@ -209,6 +251,7 @@ flowchart LR
 | [0003](adr/0003-ingestion-modes.md) | Batch with a keyset cursor for orders, a hand-built connector for 9 tables, at-least-once Kafka consumer for the clickstream | Accepted |
 | [0004](adr/0004-warehouse-pricing.md) | BigQuery on demand, per byte processed, with a 100 MiB cap per query | Accepted |
 | [0005](adr/0005-materialisations.md) | Silver as views, gold as tables rebuilt on every run | Accepted |
+| [0006](adr/0006-image-tags.md) | Images in the course's Artifact Registry, tagged with build date and commit, two releases kept | Accepted |
 
 ## Change log
 
@@ -219,3 +262,4 @@ flowchart LR
 | L03 | "End of L03" diagram: three automated paths into bronze (extractor, connector, Kafka consumer) and the dead letter queue |
 | L04 | "End of L04" diagram: the BigQuery datasets `g08_bronze` (external tables) and `g08_warehouse` (partitioned working set, materialised views), the byte cap, ADR-0004 |
 | L05 | "End of L05" diagram: the dbt project in `transform/`, silver as views in `g08_silver`, gold as tables in `g08_gold`, ADR-0005 |
+| L06 | "End of L06" diagram: both jobs as pinned, non-root images in Artifact Registry (`dataeng`), `.dockerignore`, ADR-0006 |
