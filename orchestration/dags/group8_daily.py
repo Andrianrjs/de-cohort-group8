@@ -47,7 +47,7 @@ from docker.types import Mount
 # --------------------------------------------------------------------------
 REGISTRY = "europe-west1-docker.pkg.dev/data-engineering-i1/dataeng"
 INGESTION_TAG = "2026-11-18-a6db6ab"
-TRANSFORM_TAG = "2026-11-18-a6db6ab"
+TRANSFORM_TAG = "2026-11-22-ec8723f"
 INGESTION_IMAGE = f"{REGISTRY}/group8-ingestion:{INGESTION_TAG}"
 TRANSFORM_IMAGE = f"{REGISTRY}/group8-transform:{TRANSFORM_TAG}"
 # Google's image, pinned by digest: ":slim" alone moves like "latest" does.
