@@ -23,8 +23,8 @@ Facts that constrain the answer:
   Cloud Storage; there is no `MERGE` on a folder.
 - **The connector is at-least-once** (ADR-0003): its cursor is saved after the
   batch it covers, so a crash in between re-sends the batch.
-- **Volumes are small.** The largest gold table is FILL rows / FILL MB
-  (`INFORMATION_SCHEMA.TABLE_STORAGE`); a whole rebuild of gold costs one
+- **Volumes are small.** The largest gold table, `fct_order_items`, is 211,878 rows / 15.4 MiB
+  (`bq show`, 2026-11-22: `numBytes` 16,159,501); a whole rebuild of gold costs one
   `dbt build`, about a minute.
 - **Our jobs do not take a date.** The connector reads "everything after the
   cursor", the snapshots read whole tables. The run's interval is passed to
@@ -81,7 +81,7 @@ section 5.
   Each run writes seven full snapshots, and nothing deletes old ones: storage
   that only grows, to be capped by a retention rule (L09).
 - **To watch:** the cost of rebuilding gold whole grows with history, not with
-  the day's change. At FILL MB it is nothing; when one `dbt build` of gold
+  the day's change. At 15.4 MiB it is nothing; when one `dbt build` of gold
   approaches the 100 MiB cap per query (ADR-0004), switch gold's largest fact
   to an incremental model with `insert_overwrite` on the date partition, which
   needs the jobs to take the interval as input.
