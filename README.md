@@ -77,7 +77,7 @@ The releases in use (tags explained in
 | Job | Image |
 | --- | --- |
 | Ingestion | `europe-west1-docker.pkg.dev/data-engineering-i1/dataeng/group8-ingestion:2026-11-18-a6db6ab` |
-| dbt (silver, gold, tests) | `europe-west1-docker.pkg.dev/data-engineering-i1/dataeng/group8-transform:2026-11-18-a6db6ab` |
+| dbt (silver, gold, tests) | `europe-west1-docker.pkg.dev/data-engineering-i1/dataeng/group8-transform:2026-11-22-ec8723f` |
 
 The commands are for macOS, Linux and Git Bash. In Windows PowerShell, replace
 `$HOME` with `$env:USERPROFILE` and `\` at line ends with a backtick.
@@ -116,18 +116,18 @@ gcloud auth configure-docker europe-west1-docker.pkg.dev
 
 ```bash
 REPO=europe-west1-docker.pkg.dev/data-engineering-i1/dataeng
-docker pull --platform linux/amd64 $REPO/group8-transform:2026-11-18-a6db6ab
+docker pull --platform linux/amd64 $REPO/group8-transform:2026-11-22-ec8723f
 docker run --rm --platform linux/amd64 \
   -v "$HOME/.config/gcloud/application_default_credentials.json:/secrets/adc.json:ro" \
   -e GOOGLE_APPLICATION_CREDENTIALS=/secrets/adc.json \
-  $REPO/group8-transform:2026-11-18-a6db6ab
+  $REPO/group8-transform:2026-11-22-ec8723f
 ```
 
 It runs `dbt build`: 16 models and 67 tests in `g08_silver` and `g08_gold`,
 in about a minute, and ends with `Done. PASS=79 WARN=4 ERROR=0` (the four
 warnings are known facts of the data, `docs/architecture.md`, end of L05).
 Another dbt command goes after the image
-name, e.g. `... group8-transform:2026-11-18-a6db6ab dbt source freshness`.
+name, e.g. `... group8-transform:2026-11-22-ec8723f dbt source freshness`.
 
 The ingestion image needs the company's PostgreSQL (its `compose.yaml`, from
 the course site, running) and the bronze bucket. The container joins the

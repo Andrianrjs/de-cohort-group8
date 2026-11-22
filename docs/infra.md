@@ -2,7 +2,8 @@
 
 Configuration: [`infra/terraform/`](../infra/terraform/). State: a versioned
 Cloud Storage bucket ([ADR-0008](adr/0008-remote-state.md)). CI: `fmt -check`
-and `validate` on every pull request touching `infra/`
+and `validate` on every pull request touching `infra/`, seen running and
+passing on PR #12 (job `fmt-validate`, succeeded in 11 s, 2026-11-22)
 ([`.github/workflows/terraform.yml`](../.github/workflows/terraform.yml)).
 
 ## 1 · What was adopted, and the proof
