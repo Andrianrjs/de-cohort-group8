@@ -15,3 +15,13 @@ variable "group" {
   type        = string
   default     = "g08"
 }
+
+variable "engineers" {
+  description = "Principals in the Engineer row of the access matrix (docs/governance.md): may read pii-identifier and unclassified columns. Was empty for the first apply of L10, on purpose (the refusal test)."
+  type        = list(string)
+  default = [
+    "user:cmarco@albertschool.com",
+    "user:ureboullet@albertschool.com",
+    "user:rraveloarimanga@albertschool.com",
+  ]
+}
