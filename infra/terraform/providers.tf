@@ -4,4 +4,12 @@
 provider "google" {
   project = var.project_id
   region  = var.region
+
+  # L09: the two labels that are the same on every resource we own. The other
+  # two (component, owner) are per resource, in main.tf. Convention and why
+  # each key exists: docs/costs.md, section 1.
+  default_labels = {
+    team       = "g08"
+    managed-by = "terraform"
+  }
 }
