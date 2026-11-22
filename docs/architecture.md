@@ -234,6 +234,56 @@ flowchart LR
 - **Still by hand:** someone types `docker run`. Lesson 7 schedules exactly
   these tags.
 
+## What exists today (end of L10)
+
+The pipeline runs without a person (L07), the platform is declared in
+Terraform (L08), its cost is attributable and watched (L09), and personal data
+is classified, restricted and erasable (L10).
+
+```mermaid
+flowchart LR
+  subgraph laptop["Scheduler laptop: Airflow 3.3.2 (Docker)"]
+    dag["group8_daily, 03:00 UTC<br/>retries 2 x 5 min, alert on last failure"]
+    guard["group8_cost_guard, 06:30 UTC<br/>alerts above 5 GiB billed / 24 h"]
+    alerts["logs/ALERTS.log (+ webhook)<br/>to Clémence"]
+  end
+
+  pg[(company PostgreSQL)] --> t1
+  subgraph run["group8_daily"]
+    t1["extract_tables<br/>(ingestion image)"] --> t2["repoint_snapshots<br/>(cloud-sdk)"] --> t3["quality_gate_silver<br/>dbt build silver + tests"] --> t4["build_gold<br/>dbt build marts"]
+  end
+  dag --> run
+  t1 --> bronze[(bucket: bronze<br/>Viewers removed, L10)]
+  t2 --> ext["g08_bronze<br/>external tables on newest _SUCCESS"]
+  t3 --> silver[(g08_silver)]
+  t4 --> gold[(g08_gold<br/>fct_daily_demand partitioned, L09)]
+  run -. "failure" .-> alerts
+  guard -. "over budget" .-> alerts
+
+  subgraph tf["infra/terraform (state: versioned gs://...-tfstate)"]
+    res["bucket + 4 datasets, adopted<br/>labels: team, component, owner, managed-by"]
+    tax["taxonomy g08-data-classes<br/>pii-identifier, unclassified-free-text"]
+  end
+  tax -. "column tags" .-> wh[(g08_warehouse<br/>8 columns tagged<br/>overridden by an inherited grant)]
+  ci["GitHub Actions: fmt -check, validate<br/>on every PR to infra/"] -.-> tf
+```
+
+- **Orchestration, idempotency per task, the fired gate, the back-fill:**
+  [orchestration.md](orchestration.md), [ADR-0007](adr/0007-idempotency.md),
+  [runbooks/failed-run.md](runbooks/failed-run.md).
+- **Infrastructure as code, adoption, the drift:** [infra.md](infra.md),
+  [ADR-0008](adr/0008-remote-state.md).
+- **Costs, labels, the budget alert, the optimisation, the ledger:**
+  [costs.md](costs.md), [ADR-0009](adr/0009-cost-attribution.md).
+- **Classification, access matrix, policy tags, erasure:**
+  [governance.md](governance.md), [ADR-0010](adr/0010-data-classification.md),
+  [runbooks/erasure.md](runbooks/erasure.md).
+- **Still not solved, said plainly:** the scheduler is one laptop (off at
+  03:00 means no run and no alert); `buyer_id` is still readable in silver
+  views and bronze external tables; the policy tags are overridden by a
+  fine-grained read permission our accounts inherit from the shared project
+  (governance.md, section 3); query spend is attributable by user only.
+
 ## Layers
 
 | Layer | What lands here | What it guarantees | Who reads it |
@@ -252,6 +302,10 @@ flowchart LR
 | [0004](adr/0004-warehouse-pricing.md) | BigQuery on demand, per byte processed, with a 100 MiB cap per query | Accepted |
 | [0005](adr/0005-materialisations.md) | Silver as views, gold as tables rebuilt on every run | Accepted |
 | [0006](adr/0006-image-tags.md) | Images in the course's Artifact Registry, tagged with build date and commit, two releases kept | Accepted |
+| [0007](adr/0007-idempotency.md) | Reruns made safe by cursors and new snapshots in bronze, replace-whole-object in BigQuery | Accepted |
+| [0008](adr/0008-remote-state.md) | Terraform state in a versioned Cloud Storage bucket of our own | Accepted |
+| [0009](adr/0009-cost-attribution.md) | Spend attributed by four labels on every resource, set through Terraform | Accepted |
+| [0010](adr/0010-data-classification.md) | Access granted by data class, enforced with policy tags on columns | Accepted |
 
 ## Change log
 
@@ -263,3 +317,7 @@ flowchart LR
 | L04 | "End of L04" diagram: the BigQuery datasets `g08_bronze` (external tables) and `g08_warehouse` (partitioned working set, materialised views), the byte cap, ADR-0004 |
 | L05 | "End of L05" diagram: the dbt project in `transform/`, silver as views in `g08_silver`, gold as tables in `g08_gold`, ADR-0005 |
 | L06 | "End of L06" diagram: both jobs as pinned, non-root images in Artifact Registry (`dataeng`), `.dockerignore`, ADR-0006 |
+| L07 | `group8_daily` DAG: connector, snapshot repointing, silver quality gate, gold; retries, alert, fire drill, back-fill; ADR-0007 |
+| L08 | Bucket and datasets adopted in Terraform, remote versioned state, fmt/validate in CI, a drift caught; ADR-0008 |
+| L09 | Four-key label convention, cost guard DAG (budget alert we can own), `fct_daily_demand` partitioned, ledger; ADR-0009 |
+| L10 | Classification of every column, access matrix, policy tags on 8 columns, Viewers removed from the bucket, erasure runbook tested; ADR-0010 |
