@@ -1,0 +1,37 @@
+# Format and validate the Terraform on every pull request that touches infra/.
+# No cloud credentials anywhere: `init -backend=false` downloads the provider
+# without reaching the state bucket, and `validate` checks the configuration
+# against the provider's schema offline. `plan` stays on our own machines,
+# where our own gcloud login already works.
+name: terraform
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/terraform.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  fmt-validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.16.6" # the version on our laptops, so fmt agrees with CI
+
+      - name: terraform fmt -check
+        run: terraform fmt -check -recursive
+
+      - name: terraform init (no backend, no credentials)
+        run: terraform init -backend=false -input=false
+
+      - name: terraform validate
+        run: terraform validate
