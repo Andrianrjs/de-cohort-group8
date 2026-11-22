@@ -2,6 +2,8 @@
 
 - Status: accepted
 - Date: 2026-11-01
+- **Author:** Rajesy Ny Andrian Raveloarimanga
+- **Lesson:** L03
 - Updated: 2026-11-03 (connector built and measured)
 
 ## Context
